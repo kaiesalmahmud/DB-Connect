@@ -1,15 +1,16 @@
+import os
 import psycopg2
 import pandas as pd
 import streamlit as st
-
-adiq_db_pass = open('adiq_db_pass.txt', 'r').read().strip()
+from dotenv import load_dotenv
+load_dotenv()
 
 adiq_db_creds = {
-    "host" : "server-alpha.ad-iq.com",
-    "port" : "32974",
-    "db" : "adiq",
-    "username" : "mlteam",
-    "password" : adiq_db_pass
+    "host" : os.environ["ADIQ_DB_HOST"],
+    "port" : os.getenv("ADIQ_DB_PORT", "5432"),
+    "db" : os.getenv("ADIQ_DB_NAME", "adiq"),
+    "username" : os.environ["ADIQ_DB_USER"],
+    "password" : os.environ["ADIQ_DB_PASSWORD"]
 }
 
 def get_db_connection():

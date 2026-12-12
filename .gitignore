@@ -7,10 +7,13 @@ __pycache__/
 *.pkl
 *.bin
 
-# Key files
+# Key files (old setup; secrets now live in .env)
 key.txt
 pass.txt
 adiq_db_pass.txt
+.env
+.env.*
+!.env.example
 
 # C extensions
 *.so
