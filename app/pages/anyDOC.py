@@ -66,13 +66,13 @@ def handle_userinput(user_question):
             st.write(bot_template.replace(
                 "{{MSG}}", message.content), unsafe_allow_html=True)
             
-API_KEY = open('key.txt', 'r').read().strip()
+from dotenv import load_dotenv
+load_dotenv()
+API_KEY = os.environ["OPENAI_API_KEY"]
 os.environ["OPENAI_API_KEY"] = API_KEY
 
 openai.api_key = API_KEY
 
-from dotenv import load_dotenv
-load_dotenv()
 
 
 st.write(css, unsafe_allow_html=True)

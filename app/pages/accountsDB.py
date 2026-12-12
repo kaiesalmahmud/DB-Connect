@@ -10,17 +10,15 @@ from langchain.chat_models import ChatOpenAI
 
 import streamlit as st
 
-API_KEY = open('key.txt', 'r').read().strip()
-DB_PASSWORD = open('pass.txt', 'r').read().strip()
+from dotenv import load_dotenv
+load_dotenv()
+API_KEY = os.environ["OPENAI_API_KEY"]
+DB_PASSWORD = os.environ["ACCOUNTS_DB_PASSWORD"]
 os.environ["OPENAI_API_KEY"] = API_KEY
 
 openai.api_key = API_KEY
 
-from dotenv import load_dotenv
-load_dotenv()
 
-
-# Implement: If null value is found at the top while trying to sort in descending order, try to look for the next non-null value.
 
 SQL_PREFIX = """You are an agent designed to interact with a SQL database.
 Given an input question, create a syntactically correct {dialect} query to run, then look at the results of the query and return the answer.
@@ -35,17 +33,129 @@ DO NOT make any DML statements (INSERT, UPDATE, DELETE, DROP etc.) to the databa
 
 If the question does not seem related to the database, just return "I don't know" as the answer.
 
-SQL query format example:
-Question: "Who are the top 5 retailers for the month of May in terms of total play time?"
-Query: SELECT "Retail Name", SUM("Total Play time") as total_play_time 
-       FROM "dailyLog" 
-       WHERE EXTRACT(MONTH FROM "Date") = 5 AND total_play_time IS NOT NULL
-       GROUP BY "Retail Name" 
-       ORDER BY total_play_time DESC 
-       LIMIT 5
+Following are the unique values in some of the columns of the database. Search for these values in their corresponding columns to get the relevant information:
 
+Unique values in column 'cost_category': ["Fixed Asset"
+"Field Asset"
+"Receipt"
+"Operating Expense"
+"Administrative Expense"
+"None"]
+
+
+Unique values in column 'cost_subcategory': ["Computers & Printers"
+"Software & Subscriptions"
+"Furniture & Fixtures"
+"None"
+"Pantry Supplies"
+"Office Stationary"
+"Travelling & Conveyance"
+"Misc. Exp"
+"ISP"
+"City Group Accounts"
+"Electrician - Tv Installation"
+"Stata IT Limited"
+"Sheba.xyz- digiGO"
+"Salary (Op)"
+"Advertising"
+"Hasan & Brothers"
+"CEO"
+"KPI Bonus"
+"Final Settlement"
+"Software & Subscription Fees"
+"Electric Equipment"
+"IOU"
+"Medicine"
+"Training & Development"
+"Sales"
+"Bill Reimbursement"
+"Lunch Allowance"
+"Balance B/D"
+"Deployment Equipments "
+"Retail Partner"
+"Electric Tools - Tv Installation"
+"Office Decoration/Reconstruction"
+"Entertainment (Ops)"
+"Carrying Cost"
+"Entertainment (Admin)"
+"Festival Bonus"
+"Office Refreshment"
+"Office Equipment"
+"Bkash"
+"Router"]
+
+
+Unique values in column 'holder_bearer_vendor_quantity_device_name': ["Electric Spare Tools"
+"75"
+"None"
+"Salim"
+"Rakibul"
+"Shoikot"
+"Morshed"
+"Android Box Tx6"
+"ISP"
+"Tv Frame"
+"25"
+"Hasan & Brothers"
+"Digi Jadoo Broadband Ltd"
+"H & H Construction"
+"Teamviewer"
+"Tea Spices"
+"Amzad"
+"Vendor"
+"100"
+"Omran"
+"Flash Net Enterprise"
+"Grid Ventures Ltd"
+"32 Tv"
+"Aman"
+"Retail Partner"
+"Printer"
+"Shahin"
+"Umbrella"
+"Masud"
+"A/C Payable"
+"Tea"
+"Coffee"
+"Staffs"
+"Emon"
+"Flat flexible cable"
+"May"
+"Working Capital"
+"Eid-ul-fitre"
+"Shamim"
+"Rubab"
+"SR"
+"CEO"
+"WC"
+"SSD 256 GB"
+"Accounts (AD-IQ)"
+"Retail Partner's Payment"
+"Condensed Milk"
+"Electrician"
+"Farib & Indec"
+"Jun"
+"Asif"
+"Driver"
+"Nut+Boltu"
+"Sugar"
+"Labib"
+"April"
+"Coffee Mate"
+"Tonner Cartridge"
+"Router"]
+
+
+Unique values in column 'source': ["50K" 
+"SR" 
+"None"]
+
+Following are some exmaple question and their corresponding queries:
+
+Question: give me top 10 cash out in may?
+Query: SELECT date, details, cash_out FROM ledger WHERE EXTRACT(MONTH FROM date) = 5 AND cash_out IS NOT NULL  ORDER BY cash_out DESC LIMIT 10;
 Observation: When ordering by a column in descending order, the top values will be the largest values in the column.
-       
+
 """
 
 SQL_FUNCTIONS_SUFFIX = """I should look at the tables in the database to see what I can query.  Then I should query the schema of the most relevant tables."""
@@ -111,11 +221,12 @@ def explain(query, schema, query_output):
     explaination = completion.choices[0].message.content
     return explaination
 
-host="localhost"
-port="5432"
-database="ReportDB"
-username="postgres"
-password="postgres"
+
+host=os.environ["ACCOUNTS_DB_HOST"]
+port=os.getenv("ACCOUNTS_DB_PORT", "5432")
+database=os.getenv("ACCOUNTS_DB_NAME", "accountsDB")
+username=os.environ["ACCOUNTS_DB_USER"]
+password=DB_PASSWORD
 
 # # Create the sidebar for DB connection parameters
 # st.sidebar.header("Connect Your Database")
@@ -145,35 +256,145 @@ agent_executor = create_sql_agent(
 
 # Create the main panel
 st.title("connectDB :star2:")
-st.subheader("You are connected to AD-IQ DailyLog database!!")
-st.caption("The database contains the Daily Log data for AD-IQ screens from April 1st to June 17th")
+st.subheader("You are connected to AD-IQ Accounts database!!")
+st.caption("The database contains the Daily Cash Input Output data for AD-IQ Accounts from Jan to June")
+
 
 with st.expander("Database properties"):
+
+    # st.divider()
+
+    # st.write("*--Helpful Info--*")
+    st.subheader("Cost categories:")
     st.text("""
-            "Date"
-            "Retail Name"
-            "Zone"
-            "Location"
-            "Total Play time"
-            "Efficiency (percent)"
-            "Start Time"
-            "End Time"
-            "Device Offline time"
-            "Remarks"
-            """)
+    "Fixed Asset"
+    "Field Asset"
+    "Receipt"
+    "Operating Expense"
+    "Administrative Expense"
+    "None"
+    """)
+
+    st.subheader("Cost Subcategories:")
+    st.text("""
+    "Computers & Printers"
+    "Software & Subscriptions"
+    "Furniture & Fixtures"
+    "None"
+    "Pantry Supplies"
+    "Office Stationary"
+    "Travelling & Conveyance"
+    "Misc. Exp"
+    "ISP"
+    "City Group Accounts"
+    "Electrician - Tv Installation"
+    "Stata IT Limited"
+    "Sheba.xyz- digiGO"
+    "Salary (Op)"
+    "Advertising"
+    "Hasan & Brothers"
+    "CEO"
+    "KPI Bonus"
+    "Final Settlement"
+    "Software & Subscription Fees"
+    "Electric Equipment"
+    "IOU"
+    "Medicine"
+    "Training & Development"
+    "Sales"
+    "Bill Reimbursement"
+    "Lunch Allowance"
+    "Balance B/D"
+    "Deployment Equipments "
+    "Retail Partner"
+    "Electric Tools - Tv Installation"
+    "Office Decoration/Reconstruction"
+    "Entertainment (Ops)"
+    "Carrying Cost"
+    "Entertainment (Admin)"
+    "Festival Bonus"
+    "Office Refreshment"
+    "Office Equipment"
+    "Bkash"
+    "Router"
+
+    """)
+
+    st.subheader("List of Holder/Bearer/Vendor:")
+    st.text("""
+    "Electric Spare Tools"
+    "75"
+    "None"
+    "Salim"
+    "Rakibul"
+    "Shoikot"
+    "Morshed"
+    "Android Box Tx6"
+    "ISP"
+    "Tv Frame"
+    "25"
+    "Hasan & Brothers"
+    "Digi Jadoo Broadband Ltd"
+    "H & H Construction"
+    "Teamviewer"
+    "Tea Spices"
+    "Amzad"
+    "Vendor"
+    "100"
+    "Omran"
+    "Flash Net Enterprise"
+    "Grid Ventures Ltd"
+    "32 Tv"
+    "Aman"
+    "Retail Partner"
+    "Printer"
+    "Shahin"
+    "Umbrella"
+    "Masud"
+    "A/C Payable"
+    "Tea"
+    "Coffee"
+    "Staffs"
+    "Emon"
+    "Flat flexible cable"
+    "May"
+    "Working Capital"
+    "Eid-ul-fitre"
+    "Shamim"
+    "Rubab"
+    "SR"
+    "CEO"
+    "WC"
+    "SSD 256 GB"
+    "Accounts (AD-IQ)"
+    "Retail Partner's Payment"
+    "Condensed Milk"
+    "Electrician"
+    "Farib & Indec"
+    "Jun"
+    "Asif"
+    "Driver"
+    "Nut+Boltu"
+    "Sugar"
+    "Labib"
+    "April"
+    "Coffee Mate"
+    "Tonner Cartridge"
+    "Router"
+    """)
+    # st.divider()
 
 with st.expander("FAQs"):
     st.text("""
     1. Describe the database.
     2. What is the timeline of the data present?
-    3. What is the average total play time for the month of April?
-    4. Who are the top 5 retailers for the month of May in terms of total play time?
-    5. How many areas are the shops located at?
-    6. What is the combined total play time for 5th May?
-    7. List the top 5 areas with least average efficiency.
-    8. List of most not opened shops for the month of April.
-    9. Which shops has most count of playtime of less than 10 hours?
-    10. Which shops has the most count of start time after 10 am?
+    3. Who are the top 5 most expensive vendors?
+    4. What is the total amount of money spent on 'Electrician'?
+    5. How many different cost categories are there?
+    6. What is the total ISP cost in May?
+    7. Would you happen to have any information about the CEO?
+    8. Give me all expenses regarding Rubab?
+    9. Do we have any scope to reduce the expenses on operations?
     """)
 
 # Get the user's natural question input
@@ -222,6 +443,5 @@ if query_button:
             print(e)
 
         st.info(":coffee: _Did that answer your question? If not, try to be more specific._")
-    except Exception as e:
-        print(e)
+    except:
         st.warning(":wave: Please enter a valid question. Try to be as specific as possible.")

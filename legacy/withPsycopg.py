@@ -11,17 +11,17 @@ import psycopg2
 import pandas as pd
 import streamlit as st
 
-API_KEY = open('key.txt', 'r').read().strip()
-os.environ["OPENAI_API_KEY"] = API_KEY
-
 from dotenv import load_dotenv
 load_dotenv()
+API_KEY = os.environ["OPENAI_API_KEY"]
+os.environ["OPENAI_API_KEY"] = API_KEY
 
-host="localhost"
-port="5432"
-database="ReportDB"
-user="postgres"
-password="postgres"
+
+host=os.getenv("REPORT_DB_HOST", "localhost")
+port=os.getenv("REPORT_DB_PORT", "5432")
+database=os.getenv("REPORT_DB_NAME", "ReportDB")
+user=os.getenv("REPORT_DB_USER", "postgres")
+password=os.getenv("REPORT_DB_PASSWORD", "postgres")
 
 db = SQLDatabase.from_uri(f"postgresql+psycopg2://{user}:{password}@{host}:{port}/{database}")
 

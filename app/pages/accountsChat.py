@@ -8,8 +8,8 @@ from langchain.agents.agent_types import AgentType
 from langchain.callbacks import StreamlitCallbackHandler
 from langchain.agents.agent_toolkits import SQLDatabaseToolkit
 
-st.set_page_config(page_title="dailyLogChat", page_icon="🦜")
-st.title("🦜 dailyLogChat")
+st.set_page_config(page_title="accountsChat", page_icon="🦜")
+st.title("🦜 accountsChat")
 
 # # User inputs
 # radio_opt = ["Use sample database - Chinook.db", "Connect to your SQL database"]
@@ -22,11 +22,19 @@ st.title("🦜 dailyLogChat")
 #     db_filepath = (Path(__file__).parent / "Chinook.db").absolute()
 #     db_uri = f"sqlite:////{db_filepath}"
 
-host="localhost"
-port="5432"
-database="ReportDB"
-username="postgres"
-password="postgres"
+import os
+from dotenv import load_dotenv
+load_dotenv()
+openai_api_key = os.environ["OPENAI_API_KEY"]
+os.environ["OPENAI_API_KEY"] = openai_api_key
+DB_PASSWORD = os.environ["ACCOUNTS_DB_PASSWORD"]
+
+
+host=os.environ["ACCOUNTS_DB_HOST"]
+port=os.getenv("ACCOUNTS_DB_PORT", "5432")
+database=os.getenv("ACCOUNTS_DB_NAME", "accountsDB")
+username=os.environ["ACCOUNTS_DB_USER"]
+password=DB_PASSWORD
 
 db_uri = f"postgresql+psycopg2://{username}:{password}@{host}:{port}/{database}"
 
@@ -34,13 +42,6 @@ db_uri = f"postgresql+psycopg2://{username}:{password}@{host}:{port}/{database}"
 #     label="OpenAI API Key",
 #     type="password",
 # )
-
-import os
-openai_api_key = open('key.txt', 'r').read().strip()
-os.environ["OPENAI_API_KEY"] = openai_api_key
-
-from dotenv import load_dotenv
-load_dotenv()
 
 # Check user inputs
 if not db_uri:
@@ -78,17 +79,129 @@ DO NOT make any DML statements (INSERT, UPDATE, DELETE, DROP etc.) to the databa
 
 If the question does not seem related to the database, just return "I don't know" as the answer.
 
-SQL query format example:
-Question: "Who are the top 5 retailers for the month of May in terms of total play time?"
-Query: SELECT "Retail Name", SUM("Total Play time") as total_play_time 
-       FROM "dailyLog" 
-       WHERE EXTRACT(MONTH FROM "Date") = 5 AND total_play_time IS NOT NULL
-       GROUP BY "Retail Name" 
-       ORDER BY total_play_time DESC 
-       LIMIT 5
+Following are the unique values in some of the columns of the database. Search for these values in their corresponding columns to get the relevant information:
 
+Unique values in column 'cost_category': ["Fixed Asset"
+"Field Asset"
+"Receipt"
+"Operating Expense"
+"Administrative Expense"
+"None"]
+
+
+Unique values in column 'cost_subcategory': ["Computers & Printers"
+"Software & Subscriptions"
+"Furniture & Fixtures"
+"None"
+"Pantry Supplies"
+"Office Stationary"
+"Travelling & Conveyance"
+"Misc. Exp"
+"ISP"
+"City Group Accounts"
+"Electrician - Tv Installation"
+"Stata IT Limited"
+"Sheba.xyz- digiGO"
+"Salary (Op)"
+"Advertising"
+"Hasan & Brothers"
+"CEO"
+"KPI Bonus"
+"Final Settlement"
+"Software & Subscription Fees"
+"Electric Equipment"
+"IOU"
+"Medicine"
+"Training & Development"
+"Sales"
+"Bill Reimbursement"
+"Lunch Allowance"
+"Balance B/D"
+"Deployment Equipments "
+"Retail Partner"
+"Electric Tools - Tv Installation"
+"Office Decoration/Reconstruction"
+"Entertainment (Ops)"
+"Carrying Cost"
+"Entertainment (Admin)"
+"Festival Bonus"
+"Office Refreshment"
+"Office Equipment"
+"Bkash"
+"Router"]
+
+
+Unique values in column 'holder_bearer_vendor_quantity_device_name': ["Electric Spare Tools"
+"75"
+"None"
+"Salim"
+"Rakibul"
+"Shoikot"
+"Morshed"
+"Android Box Tx6"
+"ISP"
+"Tv Frame"
+"25"
+"Hasan & Brothers"
+"Digi Jadoo Broadband Ltd"
+"H & H Construction"
+"Teamviewer"
+"Tea Spices"
+"Amzad"
+"Vendor"
+"100"
+"Omran"
+"Flash Net Enterprise"
+"Grid Ventures Ltd"
+"32 Tv"
+"Aman"
+"Retail Partner"
+"Printer"
+"Shahin"
+"Umbrella"
+"Masud"
+"A/C Payable"
+"Tea"
+"Coffee"
+"Staffs"
+"Emon"
+"Flat flexible cable"
+"May"
+"Working Capital"
+"Eid-ul-fitre"
+"Shamim"
+"Rubab"
+"SR"
+"CEO"
+"WC"
+"SSD 256 GB"
+"Accounts (AD-IQ)"
+"Retail Partner's Payment"
+"Condensed Milk"
+"Electrician"
+"Farib & Indec"
+"Jun"
+"Asif"
+"Driver"
+"Nut+Boltu"
+"Sugar"
+"Labib"
+"April"
+"Coffee Mate"
+"Tonner Cartridge"
+"Router"]
+
+
+Unique values in column 'source': ["50K" 
+"SR" 
+"None"]
+
+Following are some exmaple question and their corresponding queries:
+
+Question: give me top 10 cash out in may?
+Query: SELECT date, details, cash_out FROM ledger WHERE EXTRACT(MONTH FROM date) = 5 AND cash_out IS NOT NULL  ORDER BY cash_out DESC LIMIT 10;
 Observation: When ordering by a column in descending order, the top values will be the largest values in the column.
-       
+
 """
 
 SQL_FUNCTIONS_SUFFIX = """I should look at the tables in the database to see what I can query.  Then I should query the schema of the most relevant tables."""
@@ -124,7 +237,7 @@ agent = create_sql_agent(
 )
 
 if "messages" not in st.session_state or st.sidebar.button("Clear message history"):
-    st.session_state["messages"] = [{"role": "assistant", "content": "You are connected with dailyLogDB. Ask questions!"}]
+    st.session_state["messages"] = [{"role": "assistant", "content": "You are connected with accountsDB. Ask questions!"}]
 
 for msg in st.session_state.messages:
     st.chat_message(msg["role"]).write(msg["content"])

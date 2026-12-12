@@ -30,11 +30,11 @@ view_messages = st.expander("View the message contents in session state")
 #     openai_api_key = st.sidebar.text_input("OpenAI API Key", type="password")
 
 import os
-openai_api_key = open('key.txt', 'r').read().strip()
-os.environ["OPENAI_API_KEY"] = openai_api_key
-
 from dotenv import load_dotenv
 load_dotenv()
+openai_api_key = os.environ["OPENAI_API_KEY"]
+os.environ["OPENAI_API_KEY"] = openai_api_key
+
 
 if not openai_api_key:
     st.info("Enter an OpenAI API Key to continue")

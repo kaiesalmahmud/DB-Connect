@@ -10,14 +10,14 @@ from langchain.chat_models import ChatOpenAI
 import streamlit as st
 from io import StringIO
 
-API_KEY = open('key.txt', 'r').read().strip()
+from dotenv import load_dotenv
+load_dotenv()
+API_KEY = os.environ["OPENAI_API_KEY"]
 os.environ["OPENAI_API_KEY"] = API_KEY
 
 import openai
 openai.api_key = API_KEY
 
-from dotenv import load_dotenv
-load_dotenv()
 
 
 # SQL_PREFIX = """You are an agent designed to interact with a SQL database.
@@ -102,12 +102,6 @@ def explain(query, schema, query_output):
 # database="ReportDB"
 # user="postgres"
 # password="postgres"
-
-# host="rain.db.elephantsql.com"
-# port="5432"
-# database="wblrcksm"
-# user="wblrcksm"
-# password="gElzAF-zRYJO-DNtPUudJ7pV0C4E6qMv"
 
 # Create the sidebar for DB connection parameters
 
