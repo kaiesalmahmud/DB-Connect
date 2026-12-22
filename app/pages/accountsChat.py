@@ -1,0 +1,203 @@
+import streamlit as st
+from pathlib import Path
+# from langchain.llms.openai import OpenAI
+from langchain.chat_models import ChatOpenAI
+from langchain.agents import create_sql_agent
+from langchain.sql_database import SQLDatabase
+from langchain.agents.agent_types import AgentType
+from langchain.callbacks import StreamlitCallbackHandler
+from langchain.agents.agent_toolkits import SQLDatabaseToolkit
+
+st.set_page_config(page_title="accountsChat", page_icon="🦜")
+st.title("🦜 accountsChat")
+
+# # User inputs
+# radio_opt = ["Use sample database - Chinook.db", "Connect to your SQL database"]
+# selected_opt = st.sidebar.radio(label="Choose suitable option", options=radio_opt)
+# if radio_opt.index(selected_opt) == 1:
+#     db_uri = st.sidebar.text_input(
+#         label="Database URI", placeholder="mysql://user:pass@hostname:port/db"
+#     )
+# else:
+#     db_filepath = (Path(__file__).parent / "Chinook.db").absolute()
+#     db_uri = f"sqlite:////{db_filepath}"
+
+import os
+from dotenv import load_dotenv
+load_dotenv()
+openai_api_key = os.environ["OPENAI_API_KEY"]
+os.environ["OPENAI_API_KEY"] = openai_api_key
+DB_PASSWORD = os.environ["ACCOUNTS_DB_PASSWORD"]
+
+
+host=os.environ["ACCOUNTS_DB_HOST"]
+port=os.getenv("ACCOUNTS_DB_PORT", "5432")
+database=os.getenv("ACCOUNTS_DB_NAME", "accountsDB")
+username=os.environ["ACCOUNTS_DB_USER"]
+password=DB_PASSWORD
+
+db_uri = f"postgresql+psycopg2://{username}:{password}@{host}:{port}/{database}"
+
+# openai_api_key = st.sidebar.text_input(
+#     label="OpenAI API Key",
+#     type="password",
+# )
+
+# Check user inputs
+if not db_uri:
+    st.info("Please enter database URI to connect to your database.")
+    st.stop()
+
+if not openai_api_key:
+    st.info("Please add your OpenAI API key to continue.")
+    st.stop()
+
+# Setup agent
+# llm = OpenAI(openai_api_key=openai_api_key, temperature=0, streaming=True)
+llm = ChatOpenAI(model_name="gpt-4", temperature=0)
+
+
+@st.cache_resource(ttl="2h")
+def configure_db(db_uri):
+    return SQLDatabase.from_uri(database_uri=db_uri)
+
+
+db = configure_db(db_uri)
+
+toolkit = SQLDatabaseToolkit(db=db, llm=llm)
+
+# The column values below are made-up examples. Replace them with the values in your own database.
+SQL_PREFIX = """You are an agent designed to interact with a SQL database.
+Given an input question, create a syntactically correct {dialect} query to run, then look at the results of the query and return the answer.
+Unless the user specifies a specific number of examples they wish to obtain, always limit your query to at most {top_k} results.
+You can order the results by a relevant column to return the most interesting examples in the database.
+Never query for all the columns from a specific table, only ask for the relevant columns given the question.
+You have access to tools for interacting with the database.
+Only use the below tools. Only use the information returned by the below tools to construct your final answer.
+You MUST double check your query before executing it. If you get an error while executing a query, rewrite the query and try again.
+
+DO NOT make any DML statements (INSERT, UPDATE, DELETE, DROP etc.) to the database.
+
+If the question does not seem related to the database, just return "I don't know" as the answer.
+
+Following are the unique values in some of the columns of the database. Search for these values in their corresponding columns to get the relevant information:
+
+Unique values in column 'cost_category': ["Fixed Asset"
+"Field Asset"
+"Receipt"
+"Operating Expense"
+"Administrative Expense"
+"None"]
+
+
+Unique values in column 'cost_subcategory': ["Computers & Printers"
+"Software & Subscriptions"
+"Furniture & Fixtures"
+"None"
+"Pantry Supplies"
+"Office Stationery"
+"Travel"
+"Misc. Exp"
+"ISP"
+"Electrician - Tv Installation"
+"Example IT Ltd"
+"Salary (Op)"
+"Advertising"
+"Example Traders"
+"Training & Development"
+"Sales"
+"Bill Reimbursement"
+"Lunch Allowance"
+"Balance B/D"
+"Retail Partner"
+"Carrying Cost"
+"Office Refreshment"
+"Office Equipment"
+"Router"]
+
+
+Unique values in column 'holder_bearer_vendor_quantity_device_name': ["None"
+"Employee A"
+"Employee B"
+"Employee C"
+"Android Box"
+"ISP"
+"Tv Frame"
+"Example Traders"
+"Example Broadband Ltd"
+"Example Construction"
+"Vendor"
+"Retail Partner"
+"Printer"
+"A/C Payable"
+"Tea"
+"Coffee"
+"Staff"
+"Working Capital"
+"SSD 256 GB"
+"Electrician"
+"Driver"
+"Router"]
+
+
+Unique values in column 'source': ["Bank"
+"Cash"
+"None"]
+
+Following are some exmaple question and their corresponding queries:
+
+Question: give me top 10 cash out in may?
+Query: SELECT date, details, cash_out FROM ledger WHERE EXTRACT(MONTH FROM date) = 5 AND cash_out IS NOT NULL  ORDER BY cash_out DESC LIMIT 10;
+Observation: When ordering by a column in descending order, the top values will be the largest values in the column.
+
+"""
+
+SQL_FUNCTIONS_SUFFIX = """I should look at the tables in the database to see what I can query.  Then I should query the schema of the most relevant tables."""
+
+FORMAT_INSTRUCTIONS = """Use the following format:
+
+Question: the input question you must answer
+Thought: you should always think about what to do
+Action: the action to take, should be one of [{tool_names}]
+Action Input: the input to the action
+Observation: the result of the action
+... (this Thought/Action/Action Input/Observation can repeat N times)
+Thought: I now know the final answer
+Final Answer: the final answer to the original input question
+"""
+
+# agent = create_sql_agent(
+#     llm=llm,
+#     toolkit=toolkit,
+#     verbose=True,
+#     agent_type=AgentType.ZERO_SHOT_REACT_DESCRIPTION,
+# )
+
+agent = create_sql_agent(
+    llm=llm,
+    toolkit=toolkit,
+    verbose=True,
+    agent_type=AgentType.OPENAI_FUNCTIONS,
+    prefix=SQL_PREFIX,
+    suffix=SQL_FUNCTIONS_SUFFIX,
+    format_instructions=FORMAT_INSTRUCTIONS,
+    # agent_executor_kwargs = {'return_intermediate_steps': True}
+)
+
+if "messages" not in st.session_state or st.sidebar.button("Clear message history"):
+    st.session_state["messages"] = [{"role": "assistant", "content": "You are connected with accountsDB. Ask questions!"}]
+
+for msg in st.session_state.messages:
+    st.chat_message(msg["role"]).write(msg["content"])
+
+user_query = st.chat_input(placeholder="Ask me anything!")
+
+if user_query:
+    st.session_state.messages.append({"role": "user", "content": user_query})
+    st.chat_message("user").write(user_query)
+
+    with st.chat_message("assistant"):
+        st_cb = StreamlitCallbackHandler(st.container())
+        response = agent.run(user_query, callbacks=[st_cb])
+        st.session_state.messages.append({"role": "assistant", "content": response})
+        st.write(response)
